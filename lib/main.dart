@@ -1,72 +1,41 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:forground_app/auth/login_screen.dart';
-import 'package:forground_app/pages/home_page.dart';
-import 'package:forground_app/utils/helper.dart';
+
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-
-  runApp(const MyApp());
+  runApp(const ChildApp());
 }
 
-@pragma("vm:entry-point")
-void overlayMain() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Material(
-        color: Colors.transparent,
-        elevation: 0.0,
-        child: Container(
-          height: 500.0,
-          color: Colors.red,
-        ),
-      ),
-    ),
-  );
-}
-
-class MyApp extends StatefulWidget {
-  const MyApp({Key? key}) : super(key: key);
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  bool _isSignedIn = false;
-  @override
-  void initState() {
-    // TODO: implement initState
-    super.initState();
-    getUserLoggedInAndIntroStatus();
-  }
-
-  Future getUserLoggedInAndIntroStatus() async {
-    await Helper.getUserLoggedInStatus().then((value) {
-      if (value != null) {
-        setState(() {
-          _isSignedIn = value;
-        });
-      }
-    });
-  }
+class ChildApp extends StatelessWidget {
+  const ChildApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Child',
       debugShowCheckedModeBanner: false,
-      title: 'Foreground servive starter',
       theme: ThemeData(
-        primaryColor: Color(
-          0xFFee7b64,
-        ),
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF2196F3),
+        scaffoldBackgroundColor: const Color(0xFFF6F7F9),
       ),
-      home: _isSignedIn ? HomePage() : LoginScreen(),
+      // The real Firebase sign-in decides the screen. The old app trusted a locally
+      // saved "logged in" flag, so when Firebase signed it out it kept showing the
+      // home screen while every Firebase call failed silently.
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          return snap.data == null ? const LoginScreen() : const HomeScreen();
+        },
+      ),
     );
   }
 }
